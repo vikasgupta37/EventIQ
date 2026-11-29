@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { eventStateSchema } from "./event-state-schema";
-import { today } from "./engines";
+import { calendarDate } from "./clock";
 import {
   guestSchema,
   expenseSchema,
@@ -91,6 +91,8 @@ export const storedSchema = z
       store.events.flatMap((record) => record.state.vendors),
       "Vendor",
     );
+    // A backup can travel across time zones after the payment was recorded.
+    const latestCivilDate = calendarDate("Pacific/Kiritimati");
     for (const record of store.events) {
       unique(record.guests, "Guest");
       unique(record.expenses, "Expense");
@@ -104,7 +106,9 @@ export const storedSchema = z
         if (paid > expense.amount) issue("Payments exceed the expense amount.");
         if (paid && expense.status !== "Confirmed")
           issue("Only confirmed expenses can have payments.");
-        if (expense.payments.some((payment) => payment.paidOn > today()))
+        if (
+          expense.payments.some((payment) => payment.paidOn > latestCivilDate)
+        )
           issue("Recorded payments cannot be in the future.");
       }
       for (const change of record.changes) {

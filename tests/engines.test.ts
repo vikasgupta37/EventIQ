@@ -59,6 +59,34 @@ describe("Deterministic engines", () => {
       ).toBe(true);
     },
   );
+  it("propagates deadlines through reverse-ordered manual tasks without changing their order", () => {
+    const state = create_event_plan(input, "chain");
+    const manual = { ...state.tasks[0], generated: false };
+    state.tasks.push(
+      {
+        ...manual,
+        id: "handover",
+        dueDate: "2027-01-02",
+        dependencies: ["signoff"],
+      },
+      {
+        ...manual,
+        id: "signoff",
+        dueDate: "2027-01-03",
+        dependencies: ["walkthrough"],
+      },
+      { ...manual, id: "walkthrough", dueDate: "2027-02-07", dependencies: [] },
+    );
+    const replanned = create_event_plan(input, state.id, state);
+    expect(
+      replanned.tasks.slice(-3).map(({ id, dueDate }) => [id, dueDate]),
+    ).toEqual([
+      ["handover", "2027-02-07"],
+      ["signoff", "2027-02-07"],
+      ["walkthrough", "2027-02-07"],
+    ]);
+  });
+
   it("uses suggested weights but validates arithmetic", () => {
     const r = calculate_budget(input, "test", { Photography: 9000000 });
     expect(

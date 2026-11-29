@@ -7,7 +7,8 @@ import {
   type Expense,
   type ExpenseInput,
 } from "@/lib/management";
-import { money, today } from "@/lib/engines";
+import { calendarDate, deviceTimeZone } from "@/lib/clock";
+import { money } from "@/lib/engines";
 import type { EventState } from "@/lib/types";
 const blank: ExpenseInput = {
   title: "",
@@ -78,6 +79,8 @@ export default function Expenses({
     }
   }
   const totals = expenseSummary(rows);
+  const timeZone = deviceTimeZone();
+  const localDate = calendarDate(timeZone);
   const fmt = (n: number) => money(n, state.currency);
   return (
     <div>
@@ -171,7 +174,7 @@ export default function Expenses({
                             className={
                               remaining > 0 &&
                               e.status === "Confirmed" &&
-                              e.dueDate < today()
+                              e.dueDate < localDate
                                 ? "negative"
                                 : ""
                             }
@@ -179,7 +182,7 @@ export default function Expenses({
                             Due {e.dueDate}
                             {remaining > 0 &&
                             e.status === "Confirmed" &&
-                            e.dueDate < today()
+                            e.dueDate < localDate
                               ? " · Overdue"
                               : ""}
                           </small>
@@ -225,7 +228,7 @@ export default function Expenses({
                           setPayment({
                             expenseId: e.id,
                             amount: remaining,
-                            paidOn: today(),
+                            paidOn: calendarDate(timeZone),
                             reference: "",
                           });
                           setEditor(null);
@@ -421,7 +424,7 @@ export default function Expenses({
               void action(
                 `events/${state.id}/expenses/${expenseId}/payments`,
                 "POST",
-                input,
+                { ...input, timeZone },
               );
             }}
           >
@@ -445,7 +448,7 @@ export default function Expenses({
                 <input
                   required
                   type="date"
-                  max={today()}
+                  max={localDate}
                   value={payment.paidOn}
                   onChange={(e) =>
                     setPayment({ ...payment, paidOn: e.target.value })

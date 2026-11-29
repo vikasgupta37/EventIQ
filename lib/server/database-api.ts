@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { currentUser, AppError, demoEnabled } from "@/lib/auth";
+import { addTask, removeTask, updateTask } from "@/lib/tasks";
 import { limitRequests } from "@/lib/rate-limit";
 import { readJsonBody } from "@/lib/request-body";
 import { db } from "@/lib/db/client";
@@ -14,9 +15,7 @@ import {
 } from "@/lib/db/events";
 import {
   eventSchema,
-  eventPatchSchema,
-  taskSchema,
-  taskPatchSchema,
+  eventEditSchema,
   vendorPatchSchema,
 } from "@/lib/validation";
 import { extract_event_details, hasAI } from "@/lib/agent/extract";
@@ -152,7 +151,7 @@ async function handler(
           await update_event_state(
             id,
             user.id,
-            eventPatchSchema.parse(await body()),
+            eventEditSchema.parse(await body()),
           ),
         );
       if (!section && method === "DELETE") {
@@ -184,12 +183,7 @@ async function handler(
         );
       const state = await get_event_state(id, user.id);
       if (section === "tasks" && method === "POST") {
-        const task = taskSchema.parse(await body());
-        if (task.dueDate > state.date)
-          throw new AppError(400, "Task date must be on or before the event.");
-        if (task.dependencies.some((d) => !state.tasks.some((t) => t.id === d)))
-          throw new AppError(400, "Unknown task dependency.");
-        state.tasks.push({ ...task, id: randomUUID(), generated: false });
+        addTask(state, randomUUID(), await body());
         return NextResponse.json(await saveState(state, user.id));
       }
       if (section === "vendors" && method === "POST") {
@@ -245,38 +239,8 @@ async function handler(
       if (!item) throw new AppError(404, "Item not found.");
       const state = await get_event_state(item.eventId, user.id);
       if (resource === "tasks") {
-        if (method === "DELETE") {
-          state.suppressedTaskIds.push(id);
-          state.tasks = state.tasks.filter((t) => t.id !== id);
-          state.tasks.forEach(
-            (t) => (t.dependencies = t.dependencies.filter((d) => d !== id)),
-          );
-        } else {
-          const patch = taskPatchSchema.parse(await body());
-          const task = state.tasks.find((t) => t.id === id)!;
-          if (patch.dueDate && patch.dueDate > state.date)
-            throw new AppError(
-              400,
-              "Task date must be on or before the event.",
-            );
-          if (
-            patch.dependencies?.some(
-              (d) => d === id || !state.tasks.some((t) => t.id === d),
-            )
-          )
-            throw new AppError(400, "Invalid dependency.");
-          if (
-            patch.status === "Completed" &&
-            (patch.dependencies ?? task.dependencies).some(
-              (d) =>
-                state.tasks.find((t) => t.id === d)?.status !== "Completed",
-            )
-          )
-            throw new AppError(409, "Complete this task’s dependencies first.");
-          Object.assign(task, patch);
-          if (Object.keys(patch).some((k) => !["status", "owner"].includes(k)))
-            task.customized = true;
-        }
+        if (method === "DELETE") removeTask(state, id);
+        else updateTask(state, id, await body());
       } else {
         if (method === "DELETE")
           throw new AppError(405, "Vendor deletion is not supported.");

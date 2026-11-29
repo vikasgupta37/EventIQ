@@ -61,6 +61,10 @@ export const eventPatchSchema = eventSchema
     venueCapacity: eventSchema.shape.venueCapacity.removeDefault(),
   })
   .partial();
+export const eventEditSchema = eventPatchSchema.extend({
+  expectedVersion: z.number().int().positive().optional(),
+});
+export type EventEdit = z.infer<typeof eventEditSchema>;
 export const taskPatchSchema = taskSchema
   .extend({
     description: taskSchema.shape.description.removeDefault(),

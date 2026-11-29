@@ -64,6 +64,77 @@ describe("Public browser persistence", () => {
     await browserApi("events/" + event.id, "DELETE");
     await expect(browserApi("events/" + event.id)).rejects.toThrow("not found");
   });
+  it("rejects an older settings form without losing the first save", async () => {
+    const event = await create();
+    const path = "events/" + event.id;
+    const edit = { expectedVersion: event.version, budget: event.budget };
+    const saved = await browserApi<EventState>(path, "PATCH", {
+      ...edit,
+      budget: 500000,
+    });
+    await expect(
+      browserApi(path, "PATCH", { ...edit, location: "Jaipur" }),
+    ).rejects.toThrow("Refresh the page");
+    expect(await browserApi(path)).toEqual(saved);
+  });
+
+  it("requires completed prerequisites on creation, reassignment and reopening", async () => {
+    const event = await create();
+    const first = event.tasks.find((task) => !task.dependencies.length)!;
+    const other = event.tasks.find(
+      (task) => task.id !== first.id && !task.dependencies.length,
+    )!;
+    const body = {
+      title: "Final confirmation",
+      dueDate: event.date,
+      status: "Completed",
+      dependencies: [first.id],
+    };
+    const path = "events/" + event.id + "/tasks";
+    await expect(browserApi(path, "POST", body)).rejects.toThrow(
+      "dependencies first",
+    );
+    await browserApi("tasks/" + first.id, "PATCH", { status: "Completed" });
+    const saved = await browserApi<EventState>(path, "POST", body);
+    const child = saved.tasks.find((task) => task.title === body.title)!;
+    await expect(
+      browserApi("tasks/" + child.id, "PATCH", { dependencies: [other.id] }),
+    ).rejects.toThrow("dependencies first");
+    await expect(
+      browserApi("tasks/" + first.id, "PATCH", { status: "In Progress" }),
+    ).rejects.toThrow("Reopen");
+    expect(await browserApi("events/" + event.id)).toEqual(saved);
+  });
+
+  it("records a local midnight payment and restores it from a backup", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-11-28T19:00:00Z"));
+      const event = await create();
+      const path = "events/" + event.id + "/expenses";
+      const row = await browserApi<Expense>(path, "POST", expense);
+      const payments = path + "/" + row.id + "/payments";
+      const input = { amount: 500, reference: "Deposit", paidOn: "2026-11-29" };
+      for (const timeZone of ["UTC", "America/New_York", "Invalid/Zone"]) {
+        await expect(
+          browserApi(payments, "POST", { ...input, timeZone }),
+        ).rejects.toThrow();
+      }
+      await browserApi(payments, "POST", {
+        ...input,
+        timeZone: "Asia/Kolkata",
+      });
+      const backup = exportBrowserData();
+      localStorage.clear();
+      await importBrowserData(backup);
+      expect((await browserApi<Expense[]>(path))[0].payments).toEqual([
+        { id: expect.any(String), ...input },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("preserves the previous save when browser quota prevents a write", async () => {
     const event = await create();
     const before = exportBrowserData();

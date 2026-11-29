@@ -98,7 +98,10 @@ describe("Management screens", () => {
     expect(mocks.api).toHaveBeenCalledWith(
       "events/ui/expenses/expense/payments",
       "POST",
-      expect.objectContaining({ amount: 10001 }),
+      expect.objectContaining({
+        amount: 10001,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }),
     );
   });
   it("disables stale approval while allowing the proposal to be discarded", async () => {

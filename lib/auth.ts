@@ -1,13 +1,11 @@
-export class AppError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+import { AppError } from "./app-error";
+export { AppError };
 export function demoEnabled() {
-  return process.env.DEMO_MODE === "true" && process.env.VERCEL !== "1";
+  return (
+    process.env.DEMO_MODE === "true" &&
+    process.env.VERCEL !== "1" &&
+    process.env.NODE_ENV !== "production"
+  );
 }
 export function googleConfigured() {
   return Boolean(

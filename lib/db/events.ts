@@ -6,7 +6,8 @@ import {
   generate_timeline,
   identify_risks,
 } from "../engines";
-import { eventSchema, type EventInput } from "../validation";
+import { replanEvent } from "../event-edit";
+import { eventSchema, type EventInput, type EventEdit } from "../validation";
 import type { Action, EventState, Message } from "../types";
 import { validateTaskGraph } from "../tasks";
 const include = {
@@ -311,22 +312,15 @@ export async function createEvent(input: EventInput, userId: string) {
 export async function update_event_state(
   id: string,
   userId: string,
-  patch: Partial<EventInput>,
+  patch: EventEdit,
 ) {
   const state = await get_event_state(id, userId);
-  const input = eventSchema.parse({
-    ...Object.fromEntries(
-      Object.keys(eventSchema.shape).map((k) => [
-        k,
-        state[k as keyof EventState],
-      ]),
-    ),
-    ...patch,
-  });
-  return saveState(create_event_plan(input, id, state), userId, [
+  return saveState(replanEvent(state, patch), userId, [
     {
       tool: "update_event_state",
-      summary: `Updated ${Object.keys(patch).join(", ")} and dependent plan.`,
+      summary: `Updated ${Object.keys(patch)
+        .filter((key) => key !== "expectedVersion")
+        .join(", ")} and dependent plan.`,
     },
   ]);
 }

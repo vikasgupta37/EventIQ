@@ -7,6 +7,7 @@ import type {
   Timeline,
   Vendor,
 } from "./types";
+import { alignTaskDeadlines } from "./tasks";
 import type { EventInput } from "./validation";
 export const today = () => new Date().toISOString().slice(0, 10);
 export const daysUntil = (date: string, now = today()) =>
@@ -458,17 +459,7 @@ export function create_event_plan(
   const tasks = generate_tasks(e, id, previous?.tasks).filter(
     (t) => !suppressedTaskIds.includes(t.id),
   );
-  for (const task of tasks)
-    task.dependencies = task.dependencies.filter((d) =>
-      tasks.some((t) => t.id === d),
-    );
-  for (let i = 0; i < tasks.length; i++)
-    for (const task of tasks)
-      for (const dep of task.dependencies) {
-        const dependency = tasks.find((t) => t.id === dep);
-        if (dependency && dependency.dueDate > task.dueDate)
-          task.dueDate = dependency.dueDate;
-      }
+  alignTaskDeadlines(tasks);
   const state: EventState = {
     ...e,
     id,

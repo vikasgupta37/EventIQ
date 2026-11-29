@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { AppError } from "./app-error";
+import { calendarDate, validTimeZone } from "./clock";
 import { dateSchema } from "./validation";
 export const guestSchema = z
   .object({
@@ -30,6 +32,21 @@ export const paymentSchema = z
     reference: z.string().max(160),
   })
   .strict();
+const paymentRequestSchema = paymentSchema.extend({
+  timeZone: z
+    .string()
+    .max(100)
+    .refine((zone) => validTimeZone(zone) !== "system", "Unknown time zone.")
+    .default("UTC"),
+});
+
+export function parseRecordedPayment(input: unknown) {
+  const { timeZone, ...payment } = paymentRequestSchema.parse(input);
+  if (payment.paidOn > calendarDate(timeZone))
+    throw new AppError(400, "Recorded payments cannot have a future date.");
+  return payment;
+}
+
 export type GuestInput = z.infer<typeof guestSchema>;
 export type Guest = GuestInput & { id: string };
 export type Payment = z.infer<typeof paymentSchema> & { id: string };

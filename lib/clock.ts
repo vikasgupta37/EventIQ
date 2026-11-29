@@ -82,3 +82,13 @@ export function clockDisplay(
       .value.replace(/^GMT/, "UTC"),
   };
 }
+
+/** ISO civil date in the specified time zone, independent of the host's zone. */
+export function calendarDate(timeZone: string, instant = new Date()) {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instant);
+}
