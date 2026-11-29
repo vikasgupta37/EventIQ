@@ -94,6 +94,11 @@ export default function Workspace({
           "a[href],button:not(:disabled),select:not(:disabled)",
         ) ?? [],
       ).filter((item) => !item.closest("[hidden]"));
+    const viewport = window.matchMedia?.("(max-width: 700px)");
+    const onResize = () => {
+      if (!viewport?.matches) setMobile(false);
+    };
+    viewport?.addEventListener("change", onResize);
     items()[0]?.focus();
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMobile(false);
@@ -113,18 +118,23 @@ export default function Workspace({
     document.addEventListener("keydown", key);
     return () => {
       document.removeEventListener("keydown", key);
-      trigger?.focus();
+      viewport?.removeEventListener("change", onResize);
+      if (viewport?.matches === false)
+        panel?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
+      else trigger?.focus();
     };
   }, [mobile]);
   const sectionTitle = nav.find((n) => n[0] === section)?.[1] ?? "Overview";
   return (
     <div className={`app-shell section-${section}`}>
-      <a className="skip-link" href="#main-content">
+      <a inert={mobile} className="skip-link" href="#main-content">
         Skip to main content
       </a>
       <aside
         ref={navigation}
         id="workspace-navigation"
+        role={mobile ? "dialog" : undefined}
+        aria-modal={mobile || undefined}
         aria-label="Workspace navigation"
         className={`sidebar ${mobile ? "open" : ""}`}
       >
@@ -198,7 +208,7 @@ export default function Workspace({
           onClick={() => setMobile(false)}
         />
       )}
-      <div className="main-shell">
+      <div className="main-shell" inert={mobile} aria-hidden={mobile || undefined}>
         <header className="topbar">
           <div>
             <button

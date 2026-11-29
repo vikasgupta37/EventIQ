@@ -194,6 +194,39 @@ describe("PostgreSQL API integration", () => {
     );
     expect(r.status).toBe(403);
   });
+  it("returns 409 on a stale form and commits only the winning settings update", async () => {
+    const event = await fixture();
+    const path = "events/" + event.id;
+    const edit = { expectedVersion: event.version, budget: event.budget };
+    const responses = await Promise.all(
+      ["Jaipur", "Mumbai"].map((location) =>
+        request(path, "PATCH", { ...edit, location }),
+      ),
+    );
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200, 409,
+    ]);
+    const winner = await responses.find((response) => response.ok)!.json();
+    expect(await (await request(path)).json()).toMatchObject({
+      location: winner.location,
+      version: event.version + 1,
+    });
+  });
+
+  it("rejects a completed new task with an unfinished prerequisite", async () => {
+    const event = await fixture();
+    const response = await request("events/" + event.id + "/tasks", "POST", {
+      title: "Finalize booking",
+      dueDate: event.date,
+      status: "Completed",
+      dependencies: [event.tasks[0].id],
+    });
+    expect(response.status).toBe(409);
+    expect((await get_event_state(event.id, "demo-user")).version).toBe(
+      event.version,
+    );
+  });
+
   it("enforces ownership and rejects stale updates", async () => {
     const s = await fixture();
     await expect(get_event_state(s.id, "another-user")).rejects.toThrow(

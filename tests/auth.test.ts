@@ -25,6 +25,12 @@ describe("Google identity and deployment boundaries", () => {
     expect(demoEnabled()).toBe(false);
     await expect(currentUser()).rejects.toMatchObject({ status: 401 });
   });
+  it("requires a signed session in self-hosted production even with the demo flag", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("DEMO_MODE", "true");
+    mocks.session.mockResolvedValue(null);
+    await expect(currentUser()).rejects.toMatchObject({ status: 401 });
+  });
   it("fails closed for missing sessions or credentials", async () => {
     mocks.session.mockResolvedValue(null);
     await expect(currentUser()).rejects.toMatchObject({ status: 401 });

@@ -285,7 +285,7 @@ The broader [typed service surface](lib/tools/index.ts) includes extraction, bud
 
 | Layer          | Technology                                      | Role                                                             |
 | -------------- | ----------------------------------------------- | ---------------------------------------------------------------- |
-| Application    | Next.js 16.4.3, React 19, TypeScript            | App Router, route handlers, typed UI and domain code             |
+| Application    | Next.js 16.4.5, React 19, TypeScript            | App Router, route handlers, typed UI and domain code             |
 | Presentation   | CSS, Lucide React, accessible SVG chart          | Responsive styling, icons, and budget visualization              |
 | Authentication | None in public demo; optional NextAuth / Google | Public access; sign-in retained for the database edition         |
 | Validation     | Zod 4                                           | Request schemas and model-tool argument validation               |
@@ -343,7 +343,7 @@ The environment template defaults to `NEXT_PUBLIC_STORAGE_MODE=browser`. Skip da
 <details>
 <summary>Optional PostgreSQL edition: database setup and seed</summary>
 
-Set `NEXT_PUBLIC_STORAGE_MODE=database` first. For a local demo identity use `DEMO_MODE=true`.
+Set `NEXT_PUBLIC_STORAGE_MODE=database` first. For a local development demo identity use `DEMO_MODE=true` with `pnpm dev`. Production builds require Google sign-in in database mode.
 
 #### Start the database
 
@@ -571,13 +571,13 @@ Use offline mode for a key-free walkthrough of these supported commands. With co
 - **Public demo:** no sign-in. Anyone sharing a browser profile can access its locally saved records. Clearing site data removes them. Export a backup to preserve or transfer plans. Optional database deployments retain Google sign-in.
 - **Server-side credentials:** AI keys stay on the server. `.env`, local database data, dependencies, and build outputs are excluded from Git. Example database credentials are development-only.
 - **Request controls:** stateless demo endpoints check the origin, bound input sizes, validate submitted plans, and allow ten requests per IP per minute, two active operations per IP, and four active operations per warm instance. These limits reset on cold starts; they are not a distributed quota. Database-mode handlers retain ownership checks and database throttling.
-- **Change safety:** proposals use local snapshots and version checks in browser mode; apply and undo reject stale proposals. This does not provide full stale-browser-form protection for manual edits.
+- **Change safety:** proposals use local snapshots and version checks in browser mode; apply and undo reject stale proposals. Event details and confirmed-headcount updates carry the displayed event version. A stale settings submission keeps the draft open and prompts the planner to refresh.
 - **AI execution bounds:** planning has one 90-second deadline across at most six tool rounds; extraction and transcription each have 45 seconds. Responses API output is limited to 4,096 tokens per call, automatic SDK retries are disabled, and obsolete workspace requests are cancelled. Cancellation prevents staging a late draft but does not guarantee zero provider charges.
 - **Dependency checks:** `pnpm audit --prod --audit-level=high` checks published advisories. Scoped Prisma tooling overrides and their validation are documented in the [quality review](docs/quality-review.md#dependency-security).
 - **AI data boundary:** planning state and conversation can be sent to the provider. Guest contact records and the expense ledger are not included in the dedicated planning state, but any sensitive information typed into chat is still chat content.
 - **Voice privacy:** recording starts only on request, stops automatically after 60 seconds, and uploads are limited to 4 MiB. EventIQ does not persist raw audio; submitted transcript text becomes ordinary conversation data. Provider data handling still applies.
 - **Planning limits:** cost estimates are illustrative heuristics, not supplier quotes or live currency conversions. Amounts use whole currency units. No invitations, bookings, or payments are sent.
-- **Operational limits:** the public AI endpoints are anonymous. Set provider budgets and Vercel firewall controls for wider use; the burst limit is not a spending cap. Browser storage has finite space and is not encrypted by EventIQ. Web Locks serialize same-origin writes where supported; older browsers only serialize writes within one tab. Calendar planning uses UTC-based “today”.
+- **Operational limits:** the public AI endpoints are anonymous. Set provider budgets and Vercel firewall controls for wider use; the burst limit is not a spending cap. Browser storage has finite space and is not encrypted by EventIQ. Web Locks serialize same-origin writes where supported; older browsers only serialize writes within one tab. Calendar planning uses UTC. The payment form uses the device time zone for the recording date. API clients that omit the payment time zone use UTC.
 
 ## 🛣 Future roadmap
 
@@ -586,8 +586,8 @@ Completed foundations and planned improvements:
 - [x] Ship a public browser-storage demo with backup export/import.
 - [x] Retain Google sign-in and separate workspaces in the optional database edition.
 - [x] Cancel obsolete workspace requests and guard against late event-switch responses.
-- [ ] Extend client-version checks to manual edits.
-- [ ] Make event-date and payment-date rules explicitly time-zone-aware.
+- [ ] Extend client-version checks from event details to individual guest, expense and task editors.
+- [ ] Extend time-zone-aware dates from the payment ledger to event planning.
 - [x] Add shared PostgreSQL request limits in the optional database edition.
 - [ ] Add distributed abuse controls for anonymous AI without an event database.
 - [x] Add coverage gates, browser regression tests, and CI report artifacts.

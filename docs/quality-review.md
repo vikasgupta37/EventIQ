@@ -1,4 +1,4 @@
-# Quality review — November 1, 2026
+# Quality review — November 29, 2026
 
 This review maps engineering changes to reproducible checks. It does not predict a score or leaderboard position. A submission can only benefit from changes that have been published and included in its evaluation.
 
@@ -15,22 +15,26 @@ This review maps engineering changes to reproducible checks. It does not predict
 | Accessibility | Isolate modal backgrounds with `inert`, trap/restore focus, support Escape and reduced motion, label controls and chart values, improve text contrast in both themes, and make the mobile budget table keyboard-scrollable. Run axe in a real browser, including contrast checks. | `components/ui/dialog.tsx`, `tests/frontend.test.ts`, `tests/e2e/public-demo.spec.ts` |
 | Problem alignment | Preserve creation → budget reduction → guest increase → sustainability → date change → review/apply. Manual task decisions and vendor booking statuses survive replanning. | `tests/api.test.ts`, `tests/management.test.ts`, README demo flow |
 
+Both storage modes now share the event-settings revision check and manual task operations. The browser regression suite opens two settings tabs, saves a budget in one and checks that the older form preserves its draft without overwriting that budget. The PostgreSQL suite submits competing writes from one revision and checks that exactly one commits.
+
+Payment entry validates the recording date in the device time zone. A midnight regression records a Kolkata payment, exports the ledger, and restores it while UTC is still on the previous day. Replanning resolves task deadlines in dependency order, including when a manual task appears before its prerequisite.
+
 ## Verification snapshot
 
-Local verification uses **Node.js 22.23.4 / pnpm 10.28.2**, matching the declared major/runtime targets. The latest completed unit/UI/API run passed **154 database-free tests**. A separate run passed **14 PostgreSQL tests** on a newly created UTF-8 database with migrations and no seed data; the management fixture also passed independently. The browser production build and Prisma generation passed. The production dependency audit reported no known vulnerabilities at the time of this check.
+Node.js 22.23.5 ran **159 database-free tests** and **16 PostgreSQL integration tests**. The database started empty and received all four migrations. Prisma client generation, zero-warning lint, TypeScript, and production builds for both storage modes passed. pnpm 10.28.2 accepted the frozen lockfile and reported zero known production dependency advisories.
 
 Measured Vitest coverage:
 
 | Metric | Measured | CI minimum |
 | --- | ---: | ---: |
-| Statements | 80.95% | 80% |
-| Branches | 71.50% | 69% |
-| Functions | 74.59% | 73% |
-| Lines | 81.69% | 80% |
+| Statements | 81.30% | 80% |
+| Branches | 72.17% | 69% |
+| Functions | 75.17% | 73% |
+| Lines | 82.08% | 80% |
 
 The coverage denominator includes `lib/**/*.ts` and `components/**/*.{ts,tsx}`, excluding the database implementation in `lib/db/`, `lib/server/database-api.ts`, and `lib/tools/`. The optional database edition has a separate integration job; its execution and Playwright runs are not added to these coverage percentages. This is not a claim of whole-repository coverage.
 
-The Playwright suite defines seven scenarios for each of two Chromium profiles: desktop and mobile emulation. It checks refresh persistence, guests/payments, approval/undo, backup restore into a fresh profile, duplicate rejection, modal focus, core-screen light/dark accessibility and layout, and production HTTP boundaries. Tests use deterministic planning with no paid API key. Consult the [current workflow run](https://github.com/vikasgupta37/EventIQ/actions/workflows/quality.yml) for the published commit's results; rerunning an older commit does not evaluate newer fixes.
+Playwright passed eight scenarios on both desktop and emulated mobile Chrome, plus one mobile-only navigation and resize check (17 passes). It checks refresh persistence, guests/payments, approval/undo, backup restore into a fresh profile, duplicate rejection, concurrent event edits, modal focus, core-screen light/dark accessibility and layout, and production HTTP boundaries. Tests use deterministic planning with no paid API key. Consult the [current workflow run](https://github.com/vikasgupta37/EventIQ/actions/workflows/quality.yml) for the published commit's results; rerunning an older commit does not evaluate newer fixes.
 
 ## Reproduce
 
@@ -68,7 +72,7 @@ Cancellation reaches the provider request and prevents a cancelled draft from be
 
 ## Dependency security
 
-The audit found two advisories in Prisma 6's configuration dependencies: [Effect request-context contamination](https://github.com/advisories/GHSA-38f7-945m-qr2g) and [deepmerge-ts recursion exhaustion](https://github.com/advisories/GHSA-ggr8-5vv4-36mx). `pnpm-workspace.yaml` scopes overrides to `@prisma/config>effect@3.20.0` and `@prisma/config>deepmerge-ts@8.0.0`. Prisma generation, fresh migrations, and the database tests verify the paths used by this project after the update.
+Earlier audit findings in Prisma 6 configuration dependencies included [Effect request-context contamination](https://github.com/advisories/GHSA-38f7-945m-qr2g) and [deepmerge-ts recursion exhaustion](https://github.com/advisories/GHSA-ggr8-5vv4-36mx). `pnpm-workspace.yaml` scopes overrides to `@prisma/config>effect@3.22.1` and `@prisma/config>deepmerge-ts@8.0.0`. Next.js 16.4.5 and Effect 3.22.1 also address the advisories reported for the previous pins. Prisma generation, fresh migrations, and the database tests verify the paths used by this project after the update.
 
 These were dependency audit findings, not demonstrated exploits against EventIQ. Keep the overrides under review when upgrading Prisma. A clean audit only reflects the advisories known to the registry at that time.
 

@@ -1,8 +1,11 @@
 import { Prisma } from "@prisma/client";
 import { db } from "./client";
 import { AppError } from "../auth";
-import { guestSchema, expenseSchema, paymentSchema } from "../management";
-import { today } from "../engines";
+import {
+  guestSchema,
+  expenseSchema,
+  parseRecordedPayment,
+} from "../management";
 export async function ownedEvent(id: string, userId: string) {
   const event = await db.event.findFirst({ where: { id, userId } });
   if (!event) throw new AppError(404, "Event not found.");
@@ -99,9 +102,7 @@ export async function addPayment(
   expenseId: string,
   input: unknown,
 ) {
-  const data = paymentSchema.parse(input);
-  if (data.paidOn > today())
-    throw new AppError(400, "Recorded payments cannot have a future date.");
+  const data = parseRecordedPayment(input);
   return edit(eventId, userId, async (tx) => {
     const expense = await tx.expense.findFirst({
       where: { id: expenseId, eventId },

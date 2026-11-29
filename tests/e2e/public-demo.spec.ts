@@ -120,6 +120,48 @@ test("backup restores into an isolated profile and rejects duplicates", async ({
     await separate.close();
   }
 });
+test("an older settings tab keeps its draft and cannot overwrite a newer budget", async ({
+  page,
+  context,
+}) => {
+  await createEvent(page);
+  const other = await context.newPage();
+  await other.goto("/dashboard");
+  for (const tab of [page, other])
+    await tab.getByRole("button", { name: "Edit event details" }).click();
+
+  await page.getByLabel("Budget", { exact: true }).fill("750000");
+  await page.getByRole("button", { name: "Save & update plan" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await other.getByLabel("Location", { exact: true }).fill("Jaipur");
+  await other.getByRole("button", { name: "Save & update plan" }).click();
+  await expect(other.getByRole("dialog").getByRole("alert")).toContainText(
+    "Refresh the page",
+  );
+  await expect(other.getByLabel("Location", { exact: true })).toHaveValue(
+    "Jaipur",
+  );
+  expect(await budget(other)).toBe(750000);
+});
+
+test("mobile navigation isolates the workspace and releases it on desktop resize", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, "Mobile navigation only");
+  await createEvent(page);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const navigation = page.getByRole("dialog", { name: "Workspace navigation" });
+  await expect(navigation).toBeVisible();
+  await expect(
+    navigation.getByRole("button", { name: "Close navigation" }),
+  ).toBeFocused();
+  await expect(page.getByRole("main")).toHaveCount(0);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect(navigation).toHaveCount(0);
+  await expect(page.getByRole("main")).toBeVisible();
+});
+
 test("keyboard dialog isolates the page and restores focus", async ({
   page,
 }) => {

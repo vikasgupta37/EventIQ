@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import type { EventState } from "@/lib/types";
 import type { Mutate } from "./types";
 import Dialog from "../ui/dialog";
@@ -16,6 +17,7 @@ export default function EventSettings({
   mutate: Mutate;
   onClose: () => void;
 }) {
+  const [openedVersion] = useState(state.version);
   return (
     <Dialog
       title={<>Event details</>}
@@ -33,6 +35,7 @@ export default function EventSettings({
           const data = new FormData(e.currentTarget);
           if (
             await mutate(`events/${state.id}`, "PATCH", {
+              expectedVersion: openedVersion,
               name: data.get("name"),
               date: data.get("date"),
               location: data.get("location"),

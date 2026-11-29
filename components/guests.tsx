@@ -113,6 +113,7 @@ export default function Guests({
                 )
               )
                 void action(`events/${state.id}`, "PATCH", {
+                  expectedVersion: state.version,
                   guestCount: totals.confirmed,
                 });
             }}

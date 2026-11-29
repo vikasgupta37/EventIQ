@@ -3,18 +3,12 @@ import {
   create_event_plan,
   generate_timeline,
   identify_risks,
-  today,
 } from "./engines";
-import {
-  eventSchema,
-  eventPatchSchema,
-  taskSchema,
-  taskPatchSchema,
-  vendorPatchSchema,
-} from "./validation";
-import { guestSchema, expenseSchema, paymentSchema } from "./management";
+import { eventSchema, eventEditSchema, vendorPatchSchema } from "./validation";
+import { guestSchema, expenseSchema, parseRecordedPayment } from "./management";
 import { planDifferences } from "./changes";
-import { validateTaskGraph } from "./tasks";
+import { replanEvent } from "./event-edit";
+import { addTask, removeTask, updateTask, validateTaskGraph } from "./tasks";
 import type { EventState, Action } from "./types";
 import { validateAgentResult } from "./agent/result";
 
@@ -316,7 +310,7 @@ function mutate(
         return;
       }
       if (method === "PATCH") {
-        const patch = eventPatchSchema.parse(body);
+        const patch = eventEditSchema.parse(body);
         if (
           patch.currency &&
           patch.currency !== state.currency &&
@@ -325,18 +319,7 @@ function mutate(
           throw new Error(
             "Remove expense records before changing currency, or create a separate event.",
           );
-        const input = eventSchema.parse({
-          ...eventSchema.parse(
-            Object.fromEntries(
-              Object.keys(eventSchema.shape).map((k) => [
-                k,
-                state[k as keyof EventState],
-              ]),
-            ),
-          ),
-          ...patch,
-        });
-        return finish(item, create_event_plan(input, id, state));
+        return finish(item, replanEvent(state, patch));
       }
     }
     if (section === "changes" && method === "POST") {
@@ -427,9 +410,7 @@ function mutate(
       );
       if (action === "payments") {
         if (method === "POST") {
-          const data = paymentSchema.parse(body);
-          if (data.paidOn > today())
-            throw new Error("Recorded payments cannot have a future date.");
+          const data = parseRecordedPayment(body);
           if (expense.status !== "Confirmed")
             throw new Error("Confirm the expense before recording a payment.");
           if (
@@ -471,11 +452,7 @@ function mutate(
       }
     }
     if (section === "tasks" && method === "POST") {
-      state.tasks.push({
-        ...taskSchema.parse(body),
-        id: uid(),
-        generated: false,
-      });
+      addTask(state, uid(), body);
       return finish(item);
     }
     if (section === "vendors" && method === "POST") {
@@ -509,29 +486,9 @@ function mutate(
     );
     const state = item.state;
     if (resource === "tasks") {
-      const task = found(
-        state.tasks.find((t) => t.id === id),
-        "Task",
-      );
-      if (method === "DELETE") {
-        state.suppressedTaskIds.push(id);
-        state.tasks = state.tasks.filter((t) => t.id !== id);
-        state.tasks.forEach(
-          (t) => (t.dependencies = t.dependencies.filter((d) => d !== id)),
-        );
-      } else if (method === "PATCH") {
-        const patch = taskPatchSchema.parse(body);
-        if (
-          patch.status === "Completed" &&
-          (patch.dependencies ?? task.dependencies).some(
-            (d) => state.tasks.find((t) => t.id === d)?.status !== "Completed",
-          )
-        )
-          throw new Error("Complete this task's dependencies first.");
-        Object.assign(task, patch);
-        if (Object.keys(patch).some((k) => !["status", "owner"].includes(k)))
-          task.customized = true;
-      } else throw new Error("Unsupported task action.");
+      if (method === "DELETE") removeTask(state, id);
+      else if (method === "PATCH") updateTask(state, id, body);
+      else throw new Error("Unsupported task action.");
     } else {
       if (method !== "PATCH")
         throw new Error("Vendor deletion is not supported.");
